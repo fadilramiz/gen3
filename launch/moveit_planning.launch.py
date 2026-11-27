@@ -143,8 +143,10 @@ def generate_launch_description():
 	)
 
 	robot_action_node = Node(
+		name="moveit_py",
 		package= "gen3",
 		executable= "robot_action_server.py",
+		parameters=[moveit_config_dict],
 		output = "screen"
 	)
 

@@ -7,7 +7,7 @@ from rclpy.action import ActionServer, GoalResponse
 from rclpy.action.server import ServerGoalHandle
 from my_robot_interfaces.action import ActionCount, MoveRobot
 
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Pose
 from moveit.core.robot_state import RobotState
 from moveit.planning import (
     MoveItPy,
@@ -20,6 +20,7 @@ class my_action(Node):
 	"""docstring for my_action"""
 	def __init__(self):
 		super().__init__("action_node")
+		"""
 		cfg = (
 		    MoveItConfigsBuilder(robot_name="GEN3-7DOF-VISION_ARM_URDF_V12", package_name="gen3")
 		    .robot_description(file_path="config/GEN3-7DOF-VISION_ARM_URDF_V12.urdf.xacro")
@@ -33,7 +34,8 @@ class my_action(Node):
 		    .to_dict()
 		)
 		cfg["use_sim_time"] = True
-		self.gen = MoveItPy(node_name="moveit_py", config_dict=cfg)
+		"""
+		self.gen = MoveItPy(node_name="moveit_py") #, config_dict=cfg
 		self.arm = self.gen.get_planning_component("arm_gripper")
 
 		self.get_logger().info("MoveItPy instance created")
@@ -41,10 +43,21 @@ class my_action(Node):
 		self.get_logger().info("Action Node Started")
 		self.count_until_server = ActionServer(self, MoveRobot, "move_robot", goal_callback=self.goal_callback, execute_callback=self.execute_callback)
 
+	def reachable(self, x, y, z):
+		pose = Pose()
+		pose.position.x, pose.position.y, pose.position.z = x, y, z
+		pose.orientation.x = 1.0
+		pose.orientation.w = 0.0
+		rs = RobotState(self.gen.get_robot_model())
+		return rs.set_from_ik("arm_gripper", pose, "end_effector_link", 0.1)
+
 	def goal_callback(self, goal_request: MoveRobot.Goal):
 		self.get_logger().info("Received a goal")
-		if goal_request.x_position <= 0 :
-			self.get_logger().info("Rejecting, Target must be positiive")
+		x_pos = goal_request.x_position
+		y_pos = goal_request.y_position
+		z_pos = goal_request.z_position
+		if not self.reachable(x_pos, y_pos, z_pos):
+			self.get_logger().warning("Coordinates out of bounds")
 			return GoalResponse.REJECT
 		self.get_logger().info("Accept the goal")
 		return GoalResponse.ACCEPT
